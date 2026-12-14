@@ -40,7 +40,6 @@ final class LocalDraft {
             .setMessage("This draft stays on this device. Anyone who can open the app can read it. Copy the text when connected.")
             .setView(editor).setPositiveButton("Save", null).setNegativeButton("Cancel", null)
             .setNeutralButton("Delete", null).create();
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
