@@ -10,7 +10,7 @@ function destination(input, legacy) {
 if (typeof module !== "undefined") module.exports = destination;
 else {
   if (location.protocol === "file:" && location.pathname === "/android_asset/index.html") {
-    document.getElementById("draft").hidden = false;
+    const draft = document.getElementById("draft"); if (draft) draft.hidden = false;
   }
   const input = document.querySelector("input");
   const output = document.querySelector("output");

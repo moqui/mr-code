@@ -27,19 +27,42 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        view = new WebView(this);
+
         android.widget.LinearLayout layout = new android.widget.LinearLayout(this);
         layout.setOrientation(android.widget.LinearLayout.VERTICAL);
         layout.setGravity(android.view.Gravity.END);
         int size = Math.round(48 * getResources().getDisplayMetrics().density);
-        layout.addView(org.moqui.mobile.IssueReport.menu(this),size,size);
-        layout.addView(view,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+        android.widget.LinearLayout bar = new android.widget.LinearLayout(this);
+        android.widget.Button draft = new android.widget.Button(this, null, android.R.attr.borderlessButtonStyle);
+        draft.setText("Draft a task offline");
+        draft.setAllCaps(false);
+        draft.setOnClickListener(v -> {
+            ++attempt;
+            checking = false;
+            LocalDraft.open(this);
+        });
+        bar.addView(draft, new android.widget.LinearLayout.LayoutParams(0,size,1));
+        bar.addView(org.moqui.mobile.IssueReport.menu(this),size,size);
+        layout.addView(bar, -1, size);
         setContentView(layout);
         layout.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
+        // Show the local task editor control before starting the browser engine.
+        layout.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            public boolean onPreDraw() {
+                layout.getViewTreeObserver().removeOnPreDrawListener(this);
+                layout.post(() -> { if (!isFinishing() && !isDestroyed()) startBrowser(layout); });
+                return true;
+            }
+        });
+    }
+
+    private void startBrowser(android.widget.LinearLayout layout) {
+        view = new WebView(this);
+        layout.addView(view,new android.widget.LinearLayout.LayoutParams(-1,0,1));
         WebSettings settings = view.getSettings();
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -87,7 +110,9 @@ public final class MainActivity extends Activity {
                 }
             }
         });
+        boolean automatic = attempt == 0;
         home();
+        if (!automatic) return;
         // Start the capability check in parallel with the bundled entry screen. Keep it cancellable.
         String address = getPreferences(MODE_PRIVATE).getString("verified", "");
         Uri uri = Uri.parse(address);
@@ -140,6 +165,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (view == null) { finish(); return; }
         if (checking) {
             ++attempt;
             checking = false;
