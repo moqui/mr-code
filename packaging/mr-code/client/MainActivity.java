@@ -16,12 +16,26 @@ public final class MainActivity extends Activity {
     private WebView view;
     private String server;
     private int attempt;
+    private boolean checking;
+
+    private void connect(Uri uri) {
+        org.moqui.mobile.IssueReport.trace("A13");
+        int current = ++attempt;
+        checking = true;
+        new Thread(() -> checkServer(uri, current)).start();
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         view = new WebView(this);
-        setContentView(view);
-        view.setOnApplyWindowInsetsListener((v, insets) -> {
+        android.widget.LinearLayout layout = new android.widget.LinearLayout(this);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.setGravity(android.view.Gravity.END);
+        int size = Math.round(48 * getResources().getDisplayMetrics().density);
+        layout.addView(org.moqui.mobile.IssueReport.menu(this),size,size);
+        layout.addView(view,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+        setContentView(layout);
+        layout.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
@@ -35,13 +49,21 @@ public final class MainActivity extends Activity {
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (request.isForMainFrame() && request.hasGesture() && server == null && HOME.equals(v.getUrl())
+                        && "mrcode-local:draft".equals(uri.toString())) {
+                    ++attempt;
+                    checking = false;
+                    LocalDraft.open(MainActivity.this);
+                    return true;
+                }
                 if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) {
                     return true;
                 }
                 if (server == null && request.isForMainFrame() && HOME.equals(v.getUrl())) {
-                    int current = ++attempt;
+                    ++attempt;
+                    checking = false;
                     if ("/qapps/code".equals(uri.getPath())) {
-                        new Thread(() -> checkServer(uri, current)).start();
+                        connect(uri);
                         return true;
                     }
                     if (!"/".equals(uri.getPath())) return true;
@@ -50,7 +72,15 @@ public final class MainActivity extends Activity {
                 return !uri.getEncodedAuthority().equals(server);
             }
 
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame() && response.getStatusCode() >= 500 && server != null) {
+                    Toast.makeText(MainActivity.this, "Server unavailable. You can draft a task offline.", Toast.LENGTH_LONG).show();
+                    home();
+                }
+            }
+
             @Override public void onReceivedError(WebView v, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) org.moqui.mobile.IssueReport.trace("E04");
                 if (request.isForMainFrame() && !HOME.equals(request.getUrl().toString())) {
                     Toast.makeText(MainActivity.this, error.getDescription(), Toast.LENGTH_LONG).show();
                     home();
@@ -58,6 +88,13 @@ public final class MainActivity extends Activity {
             }
         });
         home();
+        // Start the capability check in parallel with the bundled entry screen. Keep it cancellable.
+        String address = getPreferences(MODE_PRIVATE).getString("verified", "");
+        Uri uri = Uri.parse(address);
+        if ("https".equals(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
+                && uri.getQuery() == null && uri.getFragment() == null && "/qapps/code".equals(uri.getPath())) {
+            connect(uri);
+        }
     }
 
     private void checkServer(Uri uri, int current) {
@@ -78,12 +115,15 @@ public final class MainActivity extends Activity {
             }
             runOnUiThread(() -> {
                 if (attempt != current || isDestroyed()) return;
+                checking = false;
+                getPreferences(MODE_PRIVATE).edit().putString("verified", uri.toString()).apply();
                 server = uri.getEncodedAuthority();
                 view.loadUrl(uri.toString());
             });
         } catch (Exception error) {
             runOnUiThread(() -> {
                 if (attempt != current || isDestroyed()) return;
+                checking = false;
                 Toast.makeText(this, "Check the address and make sure MR Moqui Agent Code is enabled.",
                         Toast.LENGTH_LONG).show();
             });
@@ -95,11 +135,17 @@ public final class MainActivity extends Activity {
     private void home() {
         ++attempt;
         server = null;
+        checking = false;
         view.loadUrl(HOME);
     }
 
     @Override public void onBackPressed() {
-        if (HOME.equals(view.getUrl())) finish();
+        if (checking) {
+            ++attempt;
+            checking = false;
+            getPreferences(MODE_PRIVATE).edit().remove("verified").apply();
+            Toast.makeText(this, "Automatic connection stopped.", Toast.LENGTH_SHORT).show();
+        } else if (HOME.equals(view.getUrl())) finish();
         else home();
     }
 }

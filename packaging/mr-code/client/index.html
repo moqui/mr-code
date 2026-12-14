@@ -58,6 +58,13 @@
       outline: 2px solid #77eca5;
       outline-offset: 3px;
     }
+    #draft {
+      text-align: center;
+      display: block;
+      color: #a1e7bc;
+      padding: 14px;
+    }
+    #draft[hidden] { display: none }
     details {
       margin-top: 24px;
       color: #acbbb2;
@@ -80,7 +87,7 @@
   <main>
     <img src="icon.png" width="76" height="76" alt="" />
     <h1>MR Code</h1>
-    <p>Sign in on your MR Moqui server to open Agent Code.</p>
+    <p>Sign in to your server to open the Workbench.</p>
     <form>
       <label for="server">Server address</label>
       <input
@@ -92,7 +99,8 @@
         spellcheck="false"
         required
       />
-      <button>Open Workbench</button>
+      <button>Continue to sign in</button>
+      <a id="draft" href="mrcode-local:draft" hidden>Draft a task offline</a>
       <output role="alert"></output>
       <details>
         <summary>Temporary access to an older node</summary>
