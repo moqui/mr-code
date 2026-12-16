@@ -4,6 +4,8 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
+import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { browserTracingAllowed, setBrowserTracing } from "../../observability/clientTracing";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -116,6 +118,8 @@ function TelemetryExportForm() {
   const messages = useMessages();
   const gt = useGT();
   const { environment } = useSettingsScope();
+  const primary = useAtomValue(primaryEnvironmentIdAtom);
+  const [sharing, setSharing] = useState(browserTracingAllowed);
   const saved = useScopedSettings((settings) => settings.observability);
   const [draft, setDraft] = useState<Partial<typeof saved>>({});
   const [saving, setSaving] = useState(false);
@@ -205,6 +209,20 @@ function TelemetryExportForm() {
             Environment variables override these settings.
           </T>
         </p>
+        {primary && primary === environmentId && (
+          <label className="flex items-start gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={sharing}
+              disabled={navigator.doNotTrack === "1"}
+              onChange={(event) => {
+                void setBrowserTracing(event.currentTarget.checked);
+                setSharing(browserTracingAllowed());
+              }}
+            />
+            <T>Share browser traces with this server until reload. Traces can include browser details, actions and errors.</T>
+          </label>
+        )}
         {!canEdit && (
           <p className="text-xs text-muted-foreground">
             {environment

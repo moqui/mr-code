@@ -24,7 +24,7 @@ export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
 apk="$out/MR-Code-2.6.3.apk"
 magick "$src/icon.png" -resize 192x192 "$tmp/res/drawable-nodpi/icon.png"
 cd "$tmp"
-javac --release 8 -classpath "$sdk" -d classes "$src/client/MainActivity.java" "$src/client/LocalDraft.java" "$src/client/IssueReport.java"
+javac --release 8 -classpath "$sdk" -d classes "$src/client/MainActivity.java" "$src/client/LocalDraft.java" "$src/client/ProjectPreview.java" "$src/client/ProjectHistory.java" "$src/client/ProjectSummary.java" "$src/client/IssueReport.java"
 d8 --lib "$sdk" --min-api 26 classes/org/moqui/mrcode/*.class classes/org/moqui/mobile/*.class
 aapt package -f -M "$src/client/AndroidManifest.xml" -S res -A assets -I "$sdk" -F raw.apk
 zip -q raw.apk classes.dex

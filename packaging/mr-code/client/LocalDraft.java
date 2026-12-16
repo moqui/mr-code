@@ -48,7 +48,7 @@ final class LocalDraft {
         });
         IO.execute(() -> {
             try {
-                String text = file.getBaseFile().exists() ? read(file) : "";
+                String text = file.getBaseFile().exists() ? read(file, ALIAS) : "";
                 activity.runOnUiThread(() -> {
                     if (!dialog.isShowing() || activity.isDestroyed()) return;
                     editor.setText(text);
@@ -66,7 +66,7 @@ final class LocalDraft {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
             IO.execute(() -> {
                 try {
-                    write(file, text);
+                    write(file, ALIAS, text);
                     activity.runOnUiThread(() -> {
                         if (activity.isDestroyed()) return;
                         dialog.dismiss();
@@ -85,26 +85,26 @@ final class LocalDraft {
         });
     }
 
-    private static SecretKey key(boolean create) throws Exception {
+    private static SecretKey key(String alias, boolean create) throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
-        if (store.containsAlias(ALIAS) || !create) return (SecretKey) store.getKey(ALIAS, null);
+        if (store.containsAlias(alias) || !create) return (SecretKey) store.getKey(alias, null);
         KeyGenerator generator = KeyGenerator.getInstance("AES", "AndroidKeyStore");
-        generator.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+        generator.init(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return generator.generateKey();
     }
 
-    private static String read(AtomicFile file) throws Exception {
+    static String read(AtomicFile file, String alias) throws Exception {
         byte[] bytes = file.readFully();
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, key(false), new GCMParameterSpec(128, bytes, 0, 12));
+        cipher.init(Cipher.DECRYPT_MODE, key(alias, false), new GCMParameterSpec(128, bytes, 0, 12));
         return new String(cipher.doFinal(bytes, 12, bytes.length - 12), StandardCharsets.UTF_8);
     }
 
-    private static void write(AtomicFile file, String text) throws Exception {
+    static void write(AtomicFile file, String alias, String text) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, key(true));
+        cipher.init(Cipher.ENCRYPT_MODE, key(alias, true));
         byte[] sealed = cipher.doFinal(text.getBytes(StandardCharsets.UTF_8));
         if (cipher.getIV().length != 12) throw new IllegalStateException();
         FileOutputStream out = file.startWrite();
