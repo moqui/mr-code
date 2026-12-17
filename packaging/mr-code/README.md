@@ -55,6 +55,7 @@ Use **Open project** in the top bar at any time. This stops a pending automatic 
 
 - **Inspect a folder** opens the Android document picker. The app requests read access and never persists a grant.
   It lists up to 200 root entries and displays a plain-text README up to 16 KB.
+  Select **Browse files** to open subfolders and read supported source files up to 64 KB. Each folder lists up to 200 entries.
   Counts exclude hidden files, common credential names and dependencies. Branch and local changes remain unverified.
 - **Try an offline sample** previews a simulated failure, change and result. No commands run.
 - **Import history** accepts a project-history.v1 JSON export up to 1 MB with stable source, project, thread and message IDs.
