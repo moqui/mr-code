@@ -25,6 +25,7 @@ const memoryStorage = () => {
 const setup = Effect.fnUntraced(function* (
   respond: (attempt: number) => Effect.Effect<number>,
   storage = memoryStorage(),
+  permitted: () => boolean = () => true,
 ) {
   const requests: Array<HttpClientRequest.HttpClientRequest> = [];
   const sent = yield* Deferred.make<void>();
@@ -51,6 +52,7 @@ const setup = Effect.fnUntraced(function* (
       return () => {};
     },
     storage,
+    permitted,
   }).pipe(
     Effect.provideService(HttpClient.HttpClient, http),
     Effect.provide(OtlpSerialization.layerJson),
@@ -219,5 +221,22 @@ it.effect("stores queued and in-flight uploads on pagehide and sends them on the
     const names = next.spans().map((span) => span.name);
     expect(names.filter((name) => name === "in-flight")).toHaveLength(1);
     expect(names.filter((name) => name === "queued")).toHaveLength(70);
+  }).pipe(Effect.provide(OtlpExporter.layerFlusher)),
+);
+
+it.effect("drops queued browser spans after permission is withdrawn", () =>
+  Effect.gen(function* () {
+    let allowed = true;
+    const { routine, requests, update, flush } = yield* setup(
+      () => Effect.succeed(204),
+      memoryStorage(),
+      () => allowed,
+    );
+    routine("test").end(1n, Exit.fail("sample"));
+    allowed = false;
+    update(legacy);
+    yield* TestClock.adjust(2000);
+    yield* flush;
+    expect(requests).toHaveLength(0);
   }).pipe(Effect.provide(OtlpExporter.layerFlusher)),
 );

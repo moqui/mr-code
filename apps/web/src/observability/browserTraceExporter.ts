@@ -31,6 +31,7 @@ interface PendingSpan {
 
 export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
   readonly url: string;
+  readonly permitted?: () => boolean;
   readonly resource: Parameters<typeof OtlpTracer.make>[0]["resource"];
   readonly exportIntervalMs: number;
   readonly subscribe: (update: (policy: UploadPolicy | null) => void) => () => void;
@@ -70,7 +71,7 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
     }
   };
   const store = (bodies: ReadonlyArray<string>) => {
-    if (bodies.length === 0) return;
+    if (bodies.length === 0 || (options.permitted && !options.permitted())) return;
     try {
       options.storage.setItem(
         UNSENT_KEY,
@@ -118,6 +119,10 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
     }),
     HttpClient.transform((response, request) =>
       Effect.suspend(() => {
+        if (options.permitted && !options.permitted()) {
+          unacknowledged.clear();
+          return Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 })));
+        }
         const upload = uploads.get(request);
         if (upload === undefined) return response;
         if (!pageHidden) {
@@ -183,6 +188,7 @@ export const makeBrowserTraceExporter = Effect.fnUntraced(function* (options: {
   yield* Effect.addFinalizer(() =>
     Effect.gen(function* () {
       closed = true;
+      if (options.permitted && !options.permitted()) return;
       yield* flusher.flush;
       while (important.length + routine.length > 0) yield* drainBatch;
     }).pipe(Effect.interruptible, Effect.timeoutOption("3 seconds")),
