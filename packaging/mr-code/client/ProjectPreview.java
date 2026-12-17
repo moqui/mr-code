@@ -47,7 +47,7 @@ final class ProjectPreview {
     private void explain(int request) {
         boolean folder = request == FOLDER;
         new AlertDialog.Builder(host).setTitle(folder ? "Read-only folder" : "History preview")
-            .setMessage((folder ? "Inspect up to 200 top-level entries and a small README. Android may offer broader access."
+            .setMessage((folder ? "Browse up to 200 entries per folder. Read text files up to 64 KB. Android may offer broader access."
                 : "Choose a project-history.v1 JSON export up to 1 MB. Select a project to review before saving. Live databases and sign-in files are unsupported.") +
                 "\n\nYour selection stays on this device. No upload, execution or saved access. A cloud provider may fetch files.")
             .setPositiveButton(folder ? "Choose folder" : "Choose export", (dialog, button) -> {
@@ -106,16 +106,79 @@ final class ProjectPreview {
                     IssueReport.trace("U01");
                     return;
                 }
-                new AlertDialog.Builder(host).setTitle(ok ? "Read-only preview" : "Preview unavailable")
+                AlertDialog.Builder summaryDialog = new AlertDialog.Builder(host).setTitle(ok ? "Read-only preview" : "Preview unavailable")
                     .setMessage(result).setPositiveButton("Close", null)
                     .setNeutralButton("Report", (d,b) -> report())
-                    .setNegativeButton("Choose again", (d,b) -> explain(request)).show();
+                    .setNegativeButton("Choose again", (d,b) -> explain(request));
+                if(ok && request==FOLDER)summaryDialog.setPositiveButton("Browse files",(d,b)->
+                    browse(uri,java.util.Collections.singletonList(DocumentsContract.getTreeDocumentId(uri)),null));
+                summaryDialog.show();
                 if (ok) IssueReport.trace("U01");
             });
         });
     }
 
     private void report() { IssueReport.show(host); }
+
+    private void browse(Uri tree, List<String> trail, String file) {
+        cancel();
+        CancellationSignal token = new CancellationSignal();
+        active = token;
+        AlertDialog loading = new AlertDialog.Builder(host).setTitle("Opening read-only")
+            .setNegativeButton("Cancel", (d,b) -> token.cancel()).setOnCancelListener(d -> token.cancel()).show();
+        IO.execute(() -> {
+            List<String> names = new ArrayList<>(), ids = new ArrayList<>();
+            List<Boolean> folders = new ArrayList<>();
+            String body = null;
+            boolean partial = false;
+            try {
+                String id = trail.get(trail.size()-1);
+                if (file != null) {
+                    body = read(DocumentsContract.buildDocumentUriUsingTree(tree,id),65536,token);
+                    if (body.indexOf(0)>=0) throw new IOException();
+                } else {
+                    Uri uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree,id);
+                    try (Cursor c = host.getContentResolver().query(uri,new String[]{Document.COLUMN_DOCUMENT_ID,
+                            Document.COLUMN_DISPLAY_NAME,Document.COLUMN_MIME_TYPE},null,null,null,token)) {
+                        if(c==null) throw new IOException();
+                        ProjectSummary summary = new ProjectSummary();
+                        while(c.moveToNext()){
+                            token.throwIfCanceled();
+                            String name=c.getString(1), child=c.getString(0);
+                            boolean folder=Document.MIME_TYPE_DIR.equals(c.getString(2));
+                            if(summary.count>=ProjectSummary.MAX_ENTRIES){ partial=true; break; }
+                            if(!summary.canOpen(name,folder) || child==null || trail.contains(child)) continue;
+                            names.add((folder ? "▸  " : "    ")+ProjectSummary.safe(name));
+                            ids.add(child);
+                            folders.add(folder);
+                        }
+                        partial |= c.getExtras().getBoolean(DocumentsContract.EXTRA_LOADING);
+                    }
+                }
+            } catch(Exception unavailable){
+                body="Cannot preview this selection. Choose a text file up to 64 KB.";
+            }
+            String text=body;
+            boolean truncated=partial;
+            host.runOnUiThread(() -> {
+                if(host.isFinishing() || host.isDestroyed() || active!=token) return;
+                active=null;
+                loading.dismiss();
+                if(token.isCanceled())return;
+                AlertDialog.Builder ui=new AlertDialog.Builder(host).setTitle(file!=null?file:
+                    (truncated?"Project files · partial":"Project files · read only"));
+                if(text!=null)ui.setMessage(text);
+                else if(names.isEmpty())ui.setMessage("No supported files here.");
+                else ui.setItems(names.toArray(new String[0]),(d,i)->{
+                    List<String> next=new ArrayList<>(trail);
+                    next.add(ids.get(i));
+                    browse(tree,next,folders.get(i)?null:names.get(i).trim());
+                });
+                if(trail.size()>1)ui.setNegativeButton("Up",(d,b)->browse(tree,new ArrayList<>(trail.subList(0,trail.size()-1)),null));
+                ui.setPositiveButton("Close",null).setNeutralButton("Report",(d,b)->report()).show();
+            });
+        });
+    }
 
     private String folder(Uri tree, CancellationSignal token) throws Exception {
         ContentResolver resolver = host.getContentResolver();
