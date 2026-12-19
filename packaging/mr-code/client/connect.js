@@ -3,7 +3,10 @@ function destination(input, legacy) {
   const local = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
   if (url.protocol !== "https:" && !(local && url.protocol === "http:")) return null;
   if (url.username || url.password || url.search || url.hash) return null;
-  if (!["/", "/qapps/code", "/qapps/code/"].includes(url.pathname)) return null;
+  if (!["/", "/qapps/code", "/qapps/code/", "/agent-code", "/agent-code/"].includes(url.pathname)) return null;
+  if (!legacy && (url.pathname === "/agent-code" || url.pathname === "/agent-code/")) {
+    return url.origin + "/agent-code/";
+  }
   return url.origin + (legacy ? "/" : "/qapps/code");
 }
 

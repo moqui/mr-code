@@ -64,7 +64,7 @@ public final class MrCode {
         Code.pick(phone, tree);
         phone.settle();
         phone.sameTitle("Read-only preview");
-        phone.tap("Close");
+        phone.dialog().dismiss();
         String uri = phone.device.documents.file("history.json", Code.bytes(Code.export()));
         Code.importProject(phone, uri, "Alpha");
         phone.settle();

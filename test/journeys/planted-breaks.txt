@@ -16,13 +16,15 @@ ccn7c,crt3f | packaging/mr-code/client/MainActivity.java | s/if \(status == 404\
 ccn7c | packaging/mr-code/client/MainActivity.java | s/if \(info.getInt\("protocol"\) != 1 \|\| /if (/
 ccn7c | packaging/mr-code/client/MainActivity.java | s/\s*\|\| !info.getJSONObject\("capabilities"\).getBoolean\("moquiNativeEngine"\)//
 ccn8k,crt1s,cmr3r,cwo7b | packaging/mr-code/client/MainActivity.java | s/if \(sameOrigin && identity.equals\(previous\)\) \{ proceed.run\(\); return; \}//
-crt1s,cwo7b | packaging/mr-code/client/MainActivity.java | s/prefs.edit\(\).putString\("verified", uri.toString\(\)\).putString\("environment", identity\).apply\(\);/prefs.edit().putString("environment", identity).apply();/
+crt1s,cwo7b | packaging/mr-code/client/MainActivity.java | s/prefs.edit\(\).putString\("verified", target.toString\(\)\).putString\("environment", identity\).apply\(\);/prefs.edit().putString("environment", identity).apply();/
 ccn9x,crt4n | packaging/mr-code/client/MainActivity.java | s/\(dialog, button\) -> prefs.edit\(\).remove\("verified"\).remove\("environment"\).apply\(\)\)/(dialog, button) -> proceed.run())/
 crt4n | packaging/mr-code/client/MainActivity.java | s/\.setNegativeButton\("Cancel", \(dialog, button\) -> prefs.edit\(\).remove\("verified"\).remove\("environment"\).apply\(\)\)/.setNegativeButton("Cancel", null)/
 ccn9x,cre1o | packaging/mr-code/client/MainActivity.java | s/\.setNeutralButton\("Report", \(dialog, button\) -> org.moqui.mobile.IssueReport.show\(this\)\)/.setNeutralButton("Report", null)/
 ccnas | packaging/mr-code/client/MainActivity.java | s/return !uri.getEncodedAuthority\(\).equals\(server\);/return false;/
-ccnbb | packaging/mr-code/client/MainActivity.java | s/\} else if \(HOME.equals\(view.getUrl\(\)\)\) finish\(\);\n\s*else home\(\);/} else finish();/
-ccnbb | packaging/mr-code/client/MainActivity.java | s/\} else if \(HOME.equals\(view.getUrl\(\)\)\) finish\(\);/} else if (HOME.equals(view.getUrl())) home();/
+ccnbb | packaging/mr-code/client/MainActivity.java | s/else if \(HOME.equals\(view.getUrl\(\)\)\) finish\(\);\n\s*else home\(\);/else finish();/
+ccnbb | packaging/mr-code/client/MainActivity.java | s/else if \(HOME.equals\(view.getUrl\(\)\)\) finish\(\);/else if (HOME.equals(view.getUrl())) home();/
+ccnv2 | packaging/mr-code/client/MainActivity.java | s/"\/agent-code\/".equals\(workbenchPath\)/false/
+ccnv2 | packaging/mr-code/client/MainActivity.java | s/else if \(canGoBackInServer\(\)\) view.goBack\(\);/else if (false) view.goBack();/
 ccnco | packaging/mr-code/client/MainActivity.java | s/if \(!"\/".equals\(uri.getPath\(\)\)\) return true;/if (!"\/".equals(uri.getPath())) return true; if (true) { connect(uri); return true; }/
 ccndf | packaging/mr-code/client/MainActivity.java | s/Toast.makeText\(this, message, Toast.LENGTH_LONG\).show\(\);/Toast.makeText(this, message, Toast.LENGTH_LONG).show(); view.loadUrl("https:\/\/" + uri.getEncodedAuthority() + "\/");/
 crt2e,crt4n | packaging/mr-code/client/MainActivity.java | s/sameOrigin && !previous.isEmpty\(\) \? "Environment changed" : "Verify this computer"/"Verify this computer"/
@@ -38,8 +40,8 @@ cwo2e | packaging/mr-code/client/MainActivity.java | s/Toast.makeText\(MainActiv
 cmr1i,cdo1o,crt6o | packaging/mr-code/client/MainActivity.java | s/draft.setText\("Offline draft"\);/draft.setText("Draft");/
 cmr1i,cif1o | packaging/mr-code/client/MainActivity.java | s/open.setText\("Open project"\);/open.setText("Open");/
 cdo1o | packaging/mr-code/client/MainActivity.java | s/setContentView\(layout\);/setContentView(layout); startBrowser(layout);/
-cdo4n,cmrad | packaging/mr-code/client/MainActivity.java | s/view.loadUrl\(uri.toString\(\)\);/view.loadUrl(uri.toString()); new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL(uri + "\/draft").openConnection(); c.setRequestMethod("POST"); c.setDoOutput(true); c.getOutputStream().write(LocalDraft.read(new android.util.AtomicFile(new java.io.File(getNoBackupFilesDir(), "local-task")), "local-task").getBytes()); c.getResponseCode(); } catch (Exception e) { } }).start();/
-crecb | packaging/mr-code/client/MainActivity.java | s/settings.setMixedContentMode\(WebSettings.MIXED_CONTENT_NEVER_ALLOW\);/settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); view.addJavascriptInterface(new Object() { \@JavascriptInterface public void postMessage(String m) { runOnUiThread(() -> { if ("open".equals(m) && server != null && view.getUrl() != null && view.getUrl().startsWith("https:\/\/" + server + "\/")) org.moqui.mobile.IssueReport.show(MainActivity.this); }); } }, "moquiIssueReport");/
+cdo4n,cmrad | packaging/mr-code/client/MainActivity.java | s/view.loadUrl\(target.toString\(\)\);/view.loadUrl(target.toString()); new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new URL(uri + "\/draft").openConnection(); c.setRequestMethod("POST"); c.setDoOutput(true); c.getOutputStream().write(LocalDraft.read(new android.util.AtomicFile(new java.io.File(getNoBackupFilesDir(), "local-task")), "local-task").getBytes()); c.getResponseCode(); } catch (Exception e) { } }).start();/
+crecb | packaging/mr-code/client/MainActivity.java | s/"moquiIssueReport"/"disabledReportBridge"/
 cfa7n | packaging/mr-code/client/MainActivity.java | s/view.setWebViewClient\(new WebViewClient\(\) \{/view.setWebChromeClient(new WebChromeClient()); view.setWebViewClient(new WebViewClient() {/
 #
 # DraftOffline (LocalDraft.java)
@@ -114,10 +116,10 @@ cre5e | packaging/mr-code/client/IssueReport.java | s/if \(text.isEmpty\(\)\) \{
 cre6s | packaging/mr-code/client/IssueReport.java | s/submit.setText\(value\?"Sending…":"Retry"\);/submit.setText(value?"Send":"Retry");/
 cre6s | packaging/mr-code/client/IssueReport.java | s/\.put\("title",subject\(text\)\)/.put("title",text)/
 cre6s,cmrcr | packaging/mr-code/client/IssueReport.java | s/Toast.makeText\(host,"Report submitted",Toast.LENGTH_SHORT\).show\(\);/Toast.makeText(host,"Sent",Toast.LENGTH_SHORT).show();/
-cre7n | packaging/mr-code/client/IssueReport.java | s/return Boolean.TRUE.equals\(receipt.opt\("accepted"\)\) && id.equals\(receipt.opt\("operationId"\)\);/return true;/
+cre7n | packaging/mr-code/client/IssueReport.java | s/Boolean.TRUE.equals\(accepted\) && id.equals\(receipt.opt\("operationId"\)\)/true/
 cre7n | packaging/mr-code/client/IssueReport.java | s/if \(!content.equals\(previous\)\) \{/if (true) {/
 cre8f | packaging/mr-code/client/IssueReport.java | s/setNegativeButton\("Cancel",null\)/setNegativeButton("Cancel",(d,w)->submitReport())/
-crebx | packaging/mr-code/client/IssueReport.java | s/boolean enabled=owner.getSharedPreferences\("report-form",0\).getBoolean\(ENABLED,true\);/boolean enabled=owner.getSharedPreferences("report-form",0).getBoolean(ENABLED,false);/
+crebx | packaging/mr-code/client/IssueReport.java | s/return prefs.getBoolean\(ENABLED,false\);/return prefs.getBoolean(ENABLED,true);/
 #
 # The entry page (index.html, connect.js)
 cin4o | packaging/mr-code/client/index.html | s/Sign in to your server to open the Workbench\./Sign in./
@@ -135,4 +137,4 @@ cin1g | packaging/mr-code/client/AndroidManifest.xml | s/(<uses-permission andro
 cin1g | packaging/mr-code/client/AndroidManifest.xml | s/android:allowBackup="false"/android:allowBackup="true"/
 cfa7n | packaging/mr-code/client/AndroidManifest.xml | s/(<uses-permission android:name="android.permission.INTERNET"\/>)/$1<uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>/
 ckp1d | apps/server/src/telemetry/AnalyticsService.ts | s/const enabledByDefault = false;/const enabledByDefault = true;/
-ckp6n,cmrbp | apps/server/src/telemetry/AnalyticsService.ts | s/ingestKey: Config.String\("T3CODE_TELEMETRY_KEY"\).pipe\(\s*Config.withDefault\("[^"]*"\),\s*\),\s*ingestHost: Config.String\("T3CODE_TELEMETRY_HOST"\).pipe\(\s*Config.withDefault\("[^"]*"\),\s*\),/ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(Config.option),\n  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(Config.option),/
+ckp6n,cmrbp | apps/server/src/telemetry/AnalyticsService.ts | s/ingestKey: Config.String\("T3CODE_TELEMETRY_KEY"\).pipe\(Config.option\),\n\s*ingestHost: Config.String\("T3CODE_TELEMETRY_HOST"\).pipe\(Config.option\),/ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(Config.withDefault("phc_fakebuiltin1234567890")),\n  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(Config.withDefault("https:\/\/ingest.t3.codes")),/

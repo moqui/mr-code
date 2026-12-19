@@ -26,12 +26,10 @@ function builtInTargets() {
     return found
 }
 
-const BUILT_IN = 'the release has a built-in third-party ingest host and key (T3CODE_TELEMETRY_HOST, T3CODE_TELEMETRY_KEY); open PR #10 removes them'
-
 step('ckp6n', 'Telemetry on with no host or key: no usage event goes anywhere (no built-in ingest host or key)', () => {
     assert.deepEqual(builtInTargets(), [])
-}, {expectFailure: BUILT_IN})
+})
 
 step('cmrbp', 'Default server settings: no request can reach a third-party analytics host (no host or key is built in)', () => {
     assert.deepEqual(builtInTargets(), [])
-}, {expectFailure: BUILT_IN})
+})

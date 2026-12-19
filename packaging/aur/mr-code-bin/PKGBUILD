@@ -1,5 +1,5 @@
 pkgname=mr-code-bin
-pkgver=2.6.0
+pkgver=2.7.0
 pkgrel=1
 pkgdesc='MR Moqui Agent Code client'
 arch=('x86_64')
@@ -44,7 +44,7 @@ _release="$url/releases/download/v$pkgver"
 source=("${pkgname}-${pkgver}-LICENSE::$_release/LICENSE" "$_release/$_appimage")
 noextract=("$_appimage")
 sha256sums=('935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43'
-            '528a6e84883aa838d6591caf036137e89081fb2ff926952510e9bd122e98a82c')
+            'fbf92fa3d6abd7e1e01d057315418496511efc13f4aa23f699e10bd3b7029f4b')
 
 prepare() {
   chmod +x "$srcdir/$_appimage"

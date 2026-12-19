@@ -76,15 +76,20 @@ public final class ReportIssue {
     static void cre4a() {
         Code.network();
         Phone phone = new Phone().open();
+        editor(phone);
+        phone.tap("Show details");
+        phone.tap("Include actions in future reports");
+        phone.tap("Cancel");
         String tree = phone.device.documents.tree("cart", InspectFolder.testFolder(0));
         phone.tap("Open project").tap("Inspect a folder").tap("Choose folder");
         Code.pick(phone, tree);
-        phone.settle().tap("Close");
+        phone.settle();
+        phone.dialog().dismiss();
         editor(phone);
         phone.tap("Show details");
         String s = phone.screen();
-        check(s.contains("workspace.import.open · input · unknown") && s.contains("workspace.import.open · data · ok")
-            && s.contains("workspace.import.open · ui · ok"), "the actions of the preview (I00, D01, U01): " + s);
+        check(s.contains("code.project.import · input · unknown") && s.contains("code.project.import · data · ok")
+            && s.contains("code.project.import · ui · ok"), "the actions of the preview (I00, D01, U01): " + s);
         check(!s.contains("cart") && !s.contains("README"), "no folder or file name: " + s);
         phone.tap("Include recent app actions");
         phone.see("Include actions in future reports");
@@ -161,24 +166,21 @@ public final class ReportIssue {
         for (android.view.View v : Phone.all(phone.dialog().view())) if (v instanceof android.widget.Switch) actions = (android.widget.Switch) v;
         check(actions != null, "the editor has the app actions switch");
         android.widget.Switch shown = actions;
-        expectFailure("crebx", "the release records and attaches recent app actions by default; open PR #9 turns the switch off by default",
-            () -> check(!shown.isChecked(), "Include recent app actions is off by default"));
+        check(!shown.isChecked(), "Include recent app actions is off by default");
     }
 
     static void crecb() throws Exception {
         Network net = Code.network();
         Phone phone = Code.connected();
-        expectFailure("crecb", "the release WebView has no moquiIssueReport bridge, so the Workbench report button does nothing; open PR #11 adds it", () -> {
-            Object bridge = phone.web().interfaces.get("moquiIssueReport");
-            check(bridge != null, "the Workbench page has the moquiIssueReport bridge");
-            java.lang.reflect.Method post = bridge.getClass().getMethod("postMessage", String.class);
-            post.setAccessible(true);
-            post.invoke(bridge, "open");
-            phone.settle();
-            check(phone.dialog() != null && phone.screen().contains(NOTE), "the native editor opens: " + phone.screen());
-            phone.tap("Cancel");
-            phone.web().navigate("https://other.example/", true, true);
-            check(!phone.web().navigate("https://other.example/", true, true), "another origin does not open");
-        });
+        Object bridge = phone.web().interfaces.get("moquiIssueReport");
+        check(bridge != null, "the Workbench page has the moquiIssueReport bridge");
+        java.lang.reflect.Method post = bridge.getClass().getMethod("postMessage", String.class);
+        post.setAccessible(true);
+        post.invoke(bridge, "open");
+        phone.settle();
+        check(phone.dialog() != null && phone.screen().contains(NOTE), "the native editor opens: " + phone.screen());
+        phone.tap("Cancel");
+        phone.web().navigate("https://other.example/", true, true);
+        check(!phone.web().navigate("https://other.example/", true, true), "another origin does not open");
     }
 }

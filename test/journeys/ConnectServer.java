@@ -25,6 +25,7 @@ public final class ConnectServer {
         new Step("ccnbb Back on a Workbench page shows the entry page; Back again closes the app", "ccnbb"),
         new Step("ccnco Open older node: its own web client opens with no descriptor request", "ccnco"),
         new Step("ccndf A failed check keeps the entry page and opens no older node", "ccndf"),
+        new Step("ccnv2 A V2 descriptor with workbenchPath /agent-code/ opens /agent-code/, remembers it on restart, and Back steps inside the server before returning home", "ccnv2"),
     };
 
     static void ccn1a() {
@@ -179,5 +180,31 @@ public final class ConnectServer {
         phone.settle();
         same(Phone.HOME, phone.page(), "the entry page stays");
         same(java.util.List.of(Phone.HOME), phone.web().loads, "no older node or other page loads");
+    }
+
+    static void ccnv2() throws Exception {
+        Network net = Code.network();
+        net.descriptor = new String[]{"200", "{\"protocol\":1,\"environmentId\":\"env-v2\",\"workbenchPath\":\"/agent-code/\",\"capabilities\":{\"moquiNativeEngine\":true}}"};
+        Phone phone = new Phone().open();
+        Code.submit(phone, Code.WORKBENCH);
+        phone.settle();
+        phone.sameTitle("Verify this computer");
+        phone.tap("Connect");
+        String v2Root = "https://" + Code.HOST + "/agent-code/";
+        same(v2Root, phone.page(), "V2 descriptor routes to /agent-code/");
+        check(phone.web().navigate(v2Root + "thread-1", true, true), "same-origin thread route opens");
+        same(v2Root + "thread-1", phone.page(), "thread route is loaded");
+        phone.back();
+        same(v2Root, phone.page(), "Back steps to previous same-origin server page");
+        phone.back();
+        same(Phone.HOME, phone.page(), "Back at server root returns to entry page");
+        Journey.inNewProcess(ConnectServer.class, "restartV2Environment");
+        same(2, net.to(Network.DESCRIPTOR).size(), "one check per start");
+    }
+
+    static void restartV2Environment() {
+        Phone phone = new Phone().open();
+        check(phone.dialog() == null, "no dialog for the same V2 environment: " + phone.screen());
+        same("https://" + Code.HOST + "/agent-code/", phone.page(), "the V2 workbench opens directly on restart");
     }
 }

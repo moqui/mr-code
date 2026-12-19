@@ -97,7 +97,8 @@ public final class DraftOffline {
         phone.web().navigate("https://example.org:8443/Login?next=/qapps/code", true, false);
         phone.web().navigate(Code.WORKBENCH, true, false);
         for (String load : phone.web().loads) check(!load.contains("cart.js"), "no page load carries the draft: " + load);
-        check(phone.web().interfaces.isEmpty(), "the page gets no bridge to the draft: " + phone.web().interfaces.keySet());
+        check(phone.web().interfaces.keySet().equals(java.util.Collections.singleton("moquiIssueReport")),
+            "the page gets no bridge to the draft: " + phone.web().interfaces.keySet());
     }
 
     static void cdo5l() {

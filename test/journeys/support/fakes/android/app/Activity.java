@@ -13,6 +13,7 @@ public class Activity extends ContextWrapper {
     private final Window window = new Window();
     public View content; public boolean finished, destroyed;
     protected void onCreate(Bundle saved) {}
+    protected void onPause() {}
     protected void onDestroy() { destroyed = true; }
     protected void onActivityResult(int request, int result, Intent data) {}
     public void onBackPressed() { finish(); }

@@ -26,7 +26,7 @@ public final class InspectFolder {
         new Step("cif9s Try an offline sample: Fail · got 1, Try change: Pass · got 5, Undo demo: Fail · got 1", "cif9s"),
     };
 
-    static final String FOLDER_NOTE = "Inspect up to 200 top-level entries and a small README. Android may offer broader access.\n\n"
+    static final String FOLDER_NOTE = "Browse up to 200 entries per folder. Read text files up to 64 KB. Android may offer broader access.\n\n"
         + "Your selection stays on this device. No upload, execution or saved access. A cloud provider may fetch files.";
 
     /** 205 entries: .git, .env, credentials.json, node_modules, id_rsa, deploy.pem (excluded), a 2 MB file, a README. */

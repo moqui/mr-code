@@ -77,6 +77,11 @@ public final class MainActivity extends Activity {
         else org.moqui.mobile.IssueReport.trace("D05");
     }
 
+    @Override protected void onPause() {
+        CookieManager.getInstance().flush();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
         preview.cancel();
         super.onDestroy();
@@ -120,7 +125,7 @@ public final class MainActivity extends Activity {
                 if (server == null && request.isForMainFrame() && HOME.equals(v.getUrl())) {
                     ++attempt;
                     checking = false;
-                    if ("/qapps/code".equals(uri.getPath())) {
+                    if (isWorkbenchPath(uri.getPath())) {
                         connect(uri);
                         return true;
                     }
@@ -152,9 +157,13 @@ public final class MainActivity extends Activity {
         String address = getPreferences(MODE_PRIVATE).getString("verified", "");
         Uri uri = Uri.parse(address);
         if ("https".equals(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
-                && uri.getQuery() == null && uri.getFragment() == null && "/qapps/code".equals(uri.getPath())) {
+                && uri.getQuery() == null && uri.getFragment() == null && isWorkbenchPath(uri.getPath())) {
             connect(uri);
         }
+    }
+
+    private static boolean isWorkbenchPath(String path) {
+        return "/qapps/code".equals(path) || "/agent-code/".equals(path);
     }
 
     private void checkServer(Uri uri, int current) {
@@ -170,6 +179,7 @@ public final class MainActivity extends Activity {
             if (status == 404) throw new IllegalArgumentException();
             if (status != 200) throw new java.io.IOException();
             final String identity;
+            final String workbenchPath;
             try (InputStream stream = request.getInputStream()) {
                 JSONObject info = new JSONObject(ProjectSummary.read(stream, 65536));
                 identity = info.getString("environmentId");
@@ -178,18 +188,25 @@ public final class MainActivity extends Activity {
                         || !info.getJSONObject("capabilities").getBoolean("moquiNativeEngine")) {
                     throw new IllegalArgumentException();
                 }
+                workbenchPath = info.optString("workbenchPath", "");
             }
+            final Uri target = "/agent-code/".equals(workbenchPath)
+                    ? Uri.parse("https://" + uri.getEncodedAuthority() + "/agent-code/")
+                    : uri;
             runOnUiThread(() -> {
                 if (attempt != current || isDestroyed()) return;
                 checking = false;
                 android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
                 String previous = prefs.getString("environment", "");
-                boolean sameOrigin = uri.toString().equals(prefs.getString("verified", ""));
+                String verified = prefs.getString("verified", "");
+                Uri previousUri = verified.isEmpty() ? null : Uri.parse(verified);
+                boolean sameOrigin = previousUri != null && "https".equals(previousUri.getScheme())
+                        && uri.getEncodedAuthority().equals(previousUri.getEncodedAuthority());
                 Runnable proceed = () -> {
                     if (attempt != current || isDestroyed() || isFinishing()) return;
-                    prefs.edit().putString("verified", uri.toString()).putString("environment", identity).apply();
+                    prefs.edit().putString("verified", target.toString()).putString("environment", identity).apply();
                     server = uri.getEncodedAuthority();
-                    view.loadUrl(uri.toString());
+                    view.loadUrl(target.toString());
                 };
                 if (sameOrigin && identity.equals(previous)) { proceed.run(); return; }
                 new android.app.AlertDialog.Builder(this)
@@ -222,6 +239,15 @@ public final class MainActivity extends Activity {
         view.loadUrl(HOME);
     }
 
+    private boolean canGoBackInServer() {
+        if (server == null || !view.canGoBack()) return false;
+        WebBackForwardList list = view.copyBackForwardList();
+        int idx = list.getCurrentIndex();
+        if (idx <= 0) return false;
+        WebHistoryItem prev = list.getItemAtIndex(idx - 1);
+        return prev != null && prev.getUrl() != null && prev.getUrl().startsWith("https://" + server + "/");
+    }
+
     @Override public void onBackPressed() {
         if (view == null) { finish(); return; }
         if (checking) {
@@ -229,7 +255,8 @@ public final class MainActivity extends Activity {
             checking = false;
             getPreferences(MODE_PRIVATE).edit().remove("verified").remove("environment").apply();
             Toast.makeText(this, "Automatic connection stopped.", Toast.LENGTH_SHORT).show();
-        } else if (HOME.equals(view.getUrl())) finish();
+        } else if (canGoBackInServer()) view.goBack();
+        else if (HOME.equals(view.getUrl())) finish();
         else home();
     }
 }

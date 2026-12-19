@@ -5,6 +5,8 @@ const destination = require("./connect.js");
 test("normal launch always uses the server's Agent Code screen", () => {
   assert.equal(destination("example.org:8443"), "https://example.org:8443/qapps/code");
   assert.equal(destination("https://example.org/qapps/code/"), "https://example.org/qapps/code");
+  assert.equal(destination("https://example.org/agent-code"), "https://example.org/agent-code/");
+  assert.equal(destination("https://example.org/agent-code/"), "https://example.org/agent-code/");
   assert.equal(destination("http://127.0.0.1:8080"), "http://127.0.0.1:8080/qapps/code");
   assert.equal(destination("example.org", true), "https://example.org/");
 });

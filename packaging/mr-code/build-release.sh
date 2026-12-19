@@ -21,7 +21,12 @@ python3 "$src/aur.py" "$out"
 : "${MR_KEYSTORE:?Set the release keystore}" "${MR_PASSWORD_FILE:?Set the release password file}"
 sdk="$ANDROID_HOME/platforms/android-35/android.jar"
 export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
-apk="$out/MR-Code-2.6.3.apk"
+version=$(node -p "require('$src/client/package.json').version")
+grep -q "android:versionName=\"$version\"" "$src/client/AndroidManifest.xml" || {
+  echo "AndroidManifest.xml versionName does not match package.json ($version)" >&2
+  exit 1
+}
+apk="$out/MR-Code-$version.apk"
 magick "$src/icon.png" -resize 192x192 "$tmp/res/drawable-nodpi/icon.png"
 cd "$tmp"
 javac --release 8 -classpath "$sdk" -d classes "$src/client/MainActivity.java" "$src/client/LocalDraft.java" "$src/client/ProjectPreview.java" "$src/client/ProjectHistory.java" "$src/client/ProjectSummary.java" "$src/client/IssueReport.java" "$src/client/ReportBridge.java"
