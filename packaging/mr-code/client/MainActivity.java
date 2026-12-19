@@ -91,6 +91,19 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // The Workbench's report button and fixed event codes. It cannot set, send or read report data.
+        view.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void postMessage(String message) {
+                runOnUiThread(() -> {
+                    if (view == null || isDestroyed() || isFinishing()) return;
+                    switch (ReportBridge.decide(message, view.getUrl(), server, view.hasWindowFocus())) {
+                        case OPEN: org.moqui.mobile.IssueReport.show(MainActivity.this); break;
+                        case TRACE: org.moqui.mobile.IssueReport.trace(message); break;
+                        default: break;
+                    }
+                });
+            }
+        }, "moquiIssueReport");
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 Uri uri = request.getUrl();
