@@ -11,3 +11,4 @@ javac --release 8 -classpath "$out:$json" -d "$out" client/ProjectHistory.java t
 java -cp "$out:$json" org.moqui.mrcode.ProjectHistoryTest
 javac --release 8 -classpath "${ANDROID_HOME:-$HOME/Android/Sdk}/platforms/android-35/android.jar" -d "$out" client/*.java
 node --test client/connect.test.cjs
+node --test test/no-default-analytics.test.mjs
