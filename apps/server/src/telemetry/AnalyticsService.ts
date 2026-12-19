@@ -1,4 +1,4 @@
-// T3 ingest retains events and deduplicates retries by UUID.
+// The configured ingest retains events and deduplicates retries by UUID.
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
 import type { ClientOs } from "@t3tools/contracts";
@@ -24,6 +24,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { getTelemetryIdentity, type TelemetryOwner } from "./Identify.ts";
+import { resolveIngestTarget } from "./ingestTarget.ts";
 
 interface BufferedAnalyticsEvent {
   readonly uuid: string;
@@ -68,12 +69,8 @@ function retryDelayMs(failures: number, random: number): number {
 }
 
 const TelemetryEnvConfig = Config.all({
-  ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(
-    Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m"),
-  ),
-  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
-    Config.withDefault("https://ingest.t3.codes"),
-  ),
+  ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(Config.option),
+  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(Config.option),
   enabled: Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(Config.option),
   flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
   maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
@@ -156,7 +153,12 @@ export const make = Effect.gen(function* () {
   const hostEnvironment = yield* HostProcess.Environment;
   const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
   const enabledByDefault = false;
-  const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
+  const ingestTarget = resolveIngestTarget({
+    enabled: Option.getOrUndefined(telemetryConfig.enabled),
+    host: Option.getOrUndefined(telemetryConfig.ingestHost),
+    key: Option.getOrUndefined(telemetryConfig.ingestKey),
+  });
+  const enabledAtStartup = ingestTarget !== null;
   // A managed policy can switch analytics off over the environment, never on.
   const policyAllows =
     ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
@@ -180,7 +182,7 @@ export const make = Effect.gen(function* () {
     );
   });
   // An unconfigured server must not create a telemetry identity, buffers or a worker.
-  if (!enabledAtStartup || !policyAllows) {
+  if (ingestTarget === null || !policyAllows) {
     return AnalyticsService.of({
       enabled: Effect.succeed(false),
       record: () => Effect.succeed(false),
@@ -255,7 +257,7 @@ export const make = Effect.gen(function* () {
     if (!distinctId) return;
 
     const payload = {
-      api_key: telemetryConfig.ingestKey,
+      api_key: ingestTarget.key,
       batch: events.map((event) => ({
         uuid: event.uuid,
         event: event.event,
@@ -287,7 +289,7 @@ export const make = Effect.gen(function* () {
       })),
     };
 
-    yield* HttpClientRequest.post(`${telemetryConfig.ingestHost}/batch/`).pipe(
+    yield* HttpClientRequest.post(`${ingestTarget.host}/batch/`).pipe(
       HttpClientRequest.bodyJson(payload),
       Effect.flatMap(httpClient.execute),
       Effect.flatMap(HttpClientResponse.filterStatusOk),
