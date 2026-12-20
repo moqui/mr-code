@@ -1,5 +1,9 @@
 package org.moqui.mrcode;
 
+import org.moqui.mrcode.StoryAttempts.Task;
+import org.moqui.mrcode.StoryAttempts.Result;
+import org.moqui.mrcode.StoryAttempts.Reason;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.security.keystore.KeyGenParameterSpec;
@@ -27,6 +31,7 @@ final class LocalDraft {
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
 
     static void open(Activity activity) {
+        StoryAttempts task = StoryAttempts.start(Task.DRAFT);
         AtomicFile file = new AtomicFile(new File(activity.getNoBackupFilesDir(), ALIAS));
         EditText editor = new EditText(activity);
         editor.setGravity(Gravity.TOP);
@@ -38,11 +43,13 @@ final class LocalDraft {
         editor.setHint("What do you want to do?");
         AlertDialog dialog = new AlertDialog.Builder(activity).setTitle("Offline task")
             .setMessage("This draft stays on this device. Anyone who can open the app can read it. Copy the text when connected.")
-            .setView(editor).setPositiveButton("Save", null).setNegativeButton("Cancel", null)
+            .setView(editor).setPositiveButton("Save", null).setNegativeButton("Cancel", (d,b) -> task.finish(Result.CANCEL, null))
+            .setOnCancelListener(d -> task.finish(Result.CANCEL, null))
             .setNeutralButton("Delete", null).create();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            task.finish(Result.CANCEL, null);
             IO.execute(file::delete);
             dialog.dismiss();
         });
@@ -51,15 +58,18 @@ final class LocalDraft {
                 String text = file.getBaseFile().exists() ? read(file, ALIAS) : "";
                 activity.runOnUiThread(() -> {
                     if (!dialog.isShowing() || activity.isDestroyed()) return;
+                    task.ready();
                     editor.setText(text);
                     editor.setEnabled(true);
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
                 });
             } catch (Exception e) {
+                task.finish(Result.FAILED, Reason.unlock);
                 activity.runOnUiThread(() -> dialog.setMessage("Cannot unlock the draft. Cancel to keep it or delete it."));
             }
         });
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            task.submit();
             String text = editor.getText().toString();
             editor.setEnabled(false);
             v.setEnabled(false);
@@ -67,12 +77,14 @@ final class LocalDraft {
             IO.execute(() -> {
                 try {
                     write(file, ALIAS, text);
+                    task.finish(Result.OK, null);
                     activity.runOnUiThread(() -> {
                         if (activity.isDestroyed()) return;
                         dialog.dismiss();
                         Toast.makeText(activity, "Draft saved on this device.", Toast.LENGTH_SHORT).show();
                     });
                 } catch (Exception e) {
+                    task.finish(Result.FAILED, Reason.storage);
                     activity.runOnUiThread(() -> {
                         if (!dialog.isShowing()) return;
                         editor.setEnabled(true);
