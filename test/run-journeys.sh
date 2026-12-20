@@ -31,6 +31,7 @@
 # Exit 1 when any test fails.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+node --experimental-strip-types --test "$root/test/telemetry/chat.test.mjs"
 existing=0 planted=0 repeat=1 workbench=0
 steps=()
 while [ $# -gt 0 ]; do
@@ -100,6 +101,8 @@ journeys="$work/journeys"
 mkdir -p "$journeys"
 javac -nowarn -encoding UTF-8 -d "$journeys" -cp "$work/release:$fakes:$json" "$root"/test/journeys/*.java "$support/Phone.java" "$support/Code.java"
 listings=()
+javac -nowarn -encoding UTF-8 -d "$journeys" -cp "$journeys:$work/release:$fakes:$json" "$root/test/telemetry/StoryReplay.java"
+listings+=(journeys.StoryReplay)
 for f in "$root"/test/journeys/*.java; do listings+=("journeys.$(basename "$f" .java)"); done
 
 run_java() { # <released classes> [step ids, comma-separated]
@@ -178,7 +181,7 @@ if [ "$existing" = 1 ]; then
         && java -cp "$ex:$json" org.moqui.mrcode.ProjectHistoryTest \
         && node --test "$root/packaging/mr-code/client/connect.test.cjs" 2>&1 | grep -E '^# (pass|fail)') || status=1
     echo "# existing: the report contract (tests/report)"
-    (javac --release 8 -nowarn -cp "$json:$android_jar" -d "$ex" "$root/packaging/mr-code/client/IssueReport.java" "$root/tests/report/ReportContract.java" 2>/dev/null \
+    (javac --release 8 -nowarn -cp "$json:$android_jar" -d "$ex" "$root/packaging/mr-code/client/IssueReport.java" "$root/packaging/mr-code/client/StoryAttempts.java" "$root/tests/report/ReportContract.java" 2>/dev/null \
         && java -cp "$json:$android_jar:$ex" org.moqui.mobile.ReportContract && echo "report contract passed") || status=1
     echo "# existing: the lock test"
     node --test "$root/test/lock/lock.test.mjs" 2>&1 | grep -E '^# (pass|fail)' || status=1

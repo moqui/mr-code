@@ -1,5 +1,9 @@
 package org.moqui.mrcode;
 
+import org.moqui.mrcode.StoryAttempts.Task;
+import org.moqui.mrcode.StoryAttempts.Result;
+import org.moqui.mrcode.StoryAttempts.Reason;
+
 import android.app.Activity;
 import android.net.Uri;
 import android.os.Bundle;
@@ -17,10 +21,20 @@ public final class MainActivity extends Activity {
     private String server;
     private int attempt;
     private boolean checking;
+    private StoryAttempts connection;
+
+    private void cancelCheck() {
+        if (connection != null) connection.finish(Result.CANCEL, null);
+        connection = null;
+        ++attempt;
+        checking = false;
+    }
 
     private void connect(Uri uri) {
         org.moqui.mobile.IssueReport.trace("A13");
-        int current = ++attempt;
+        cancelCheck();
+        connection = StoryAttempts.start(Task.CHECK);
+        int current = attempt;
         checking = true;
         new Thread(() -> checkServer(uri, current)).start();
     }
@@ -39,16 +53,14 @@ public final class MainActivity extends Activity {
         open.setText("Open project");
         open.setAllCaps(false);
         open.setOnClickListener(v -> {
-            ++attempt;
-            checking = false;
+            cancelCheck();
             preview.choose();
         });
         bar.addView(open, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
         draft.setText("Offline draft");
         draft.setAllCaps(false);
         draft.setOnClickListener(v -> {
-            ++attempt;
-            checking = false;
+            cancelCheck();
             LocalDraft.open(this);
         });
         bar.addView(draft, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
@@ -74,10 +86,11 @@ public final class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != ProjectPreview.FOLDER && requestCode != ProjectPreview.HISTORY) return;
         if (resultCode == RESULT_OK && data != null) preview.inspect(requestCode, data.getData());
-        else org.moqui.mobile.IssueReport.trace("D05");
+        else { preview.cancel(); org.moqui.mobile.IssueReport.trace("D05"); }
     }
 
     @Override protected void onDestroy() {
+        cancelCheck();
         preview.cancel();
         super.onDestroy();
     }
@@ -96,8 +109,7 @@ public final class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 if (request.isForMainFrame() && request.hasGesture() && server == null && HOME.equals(v.getUrl())
                         && "mrcode-local:draft".equals(uri.toString())) {
-                    ++attempt;
-                    checking = false;
+                    cancelCheck();
                     LocalDraft.open(MainActivity.this);
                     return true;
                 }
@@ -105,8 +117,7 @@ public final class MainActivity extends Activity {
                     return true;
                 }
                 if (server == null && request.isForMainFrame() && HOME.equals(v.getUrl())) {
-                    ++attempt;
-                    checking = false;
+                    cancelCheck();
                     if ("/qapps/code".equals(uri.getPath())) {
                         connect(uri);
                         return true;
@@ -145,6 +156,7 @@ public final class MainActivity extends Activity {
     }
 
     private void checkServer(Uri uri, int current) {
+        int responseCode = 0;
         HttpURLConnection request = null;
         try {
             URL url = new URL("https://" + uri.getEncodedAuthority() + "/.well-known/moqui/agent-code");
@@ -152,7 +164,7 @@ public final class MainActivity extends Activity {
             request.setInstanceFollowRedirects(false);
             request.setConnectTimeout(10000);
             request.setReadTimeout(10000);
-            int status = request.getResponseCode();
+            int status = responseCode = request.getResponseCode();
             if (status == 401 || status == 403) throw new SecurityException();
             if (status == 404) throw new IllegalArgumentException();
             if (status != 200) throw new java.io.IOException();
@@ -169,6 +181,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (attempt != current || isDestroyed()) return;
                 checking = false;
+                connection.finish(Result.OK, null);
                 android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
                 String previous = prefs.getString("environment", "");
                 boolean sameOrigin = uri.toString().equals(prefs.getString("verified", ""));
@@ -189,9 +202,14 @@ public final class MainActivity extends Activity {
                     .show();
             });
         } catch (Exception error) {
+            final Reason reason = error instanceof SecurityException ? Reason.denied
+                : responseCode >= 500 ? Reason.server_5xx
+                : error instanceof java.net.SocketTimeoutException ? Reason.timeout
+                : error instanceof java.io.IOException ? Reason.unreachable : Reason.incompatible;
             runOnUiThread(() -> {
                 if (attempt != current || isDestroyed()) return;
                 checking = false;
+                connection.finish(reason == Reason.timeout ? Result.TIMEOUT : Result.FAILED, reason);
                 String message = error instanceof SecurityException ? "This server denied access. Check your permissions."
                     : error instanceof java.io.IOException ? "Cannot reach this computer. Check the connection or use Open project."
                     : "This server does not offer a compatible Workbench.";
@@ -203,17 +221,15 @@ public final class MainActivity extends Activity {
     }
 
     private void home() {
-        ++attempt;
+        cancelCheck();
         server = null;
-        checking = false;
         view.loadUrl(HOME);
     }
 
     @Override public void onBackPressed() {
         if (view == null) { finish(); return; }
         if (checking) {
-            ++attempt;
-            checking = false;
+            cancelCheck();
             getPreferences(MODE_PRIVATE).edit().remove("verified").remove("environment").apply();
             Toast.makeText(this, "Automatic connection stopped.", Toast.LENGTH_SHORT).show();
         } else if (HOME.equals(view.getUrl())) finish();

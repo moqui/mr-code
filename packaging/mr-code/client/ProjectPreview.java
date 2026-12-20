@@ -1,5 +1,9 @@
 package org.moqui.mrcode;
 
+import org.moqui.mrcode.StoryAttempts.Task;
+import org.moqui.mrcode.StoryAttempts.Result;
+import org.moqui.mrcode.StoryAttempts.Reason;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentResolver;
@@ -30,6 +34,7 @@ final class ProjectPreview {
     private static final String STORE = "project-history-v1";
     private final Activity host;
     private CancellationSignal active;
+    private StoryAttempts selection;
 
     ProjectPreview(Activity activity) { host = activity; }
 
@@ -55,8 +60,12 @@ final class ProjectPreview {
                 if (!folder) picker.addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");
                 picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 IssueReport.trace("I00");
+                cancel();
+                selection = StoryAttempts.start(folder ? Task.FOLDER : Task.PREVIEW);
+                selection.ready();
                 try { host.startActivityForResult(picker, request); }
                 catch (android.content.ActivityNotFoundException denied) {
+                    selection.finish(Result.FAILED, Reason.picker_missing);
                     IssueReport.trace("D02");
                     Toast.makeText(host, "No system file picker available.", Toast.LENGTH_LONG).show();
                 }
@@ -64,13 +73,21 @@ final class ProjectPreview {
     }
 
     void cancel() {
+        if (selection != null) selection.finish(Result.CANCEL, Reason.picker_cancelled);
+        selection = null;
         if (active != null) active.cancel();
         active = null;
     }
 
     void inspect(int request, Uri uri) {
-        cancel();
-        if (uri == null || !"content".equals(uri.getScheme())) { IssueReport.trace("D02"); return; }
+        if (active != null) cancel();
+        if (selection == null) selection = StoryAttempts.start(request == FOLDER ? Task.FOLDER : Task.PREVIEW);
+        StoryAttempts task = selection;
+        task.submit();
+        if (uri == null || !"content".equals(uri.getScheme())) {
+            task.finish(Result.FAILED, Reason.preview_unavailable);
+            IssueReport.trace("D02"); return;
+        }
         CancellationSignal token = new CancellationSignal();
         active = token;
         AlertDialog loading = new AlertDialog.Builder(host).setTitle("Inspecting on device")
@@ -99,7 +116,8 @@ final class ProjectPreview {
                 if (host.isDestroyed() || host.isFinishing() || token != active) return;
                 active = null;
                 loading.dismiss();
-                if (token.isCanceled()) return;
+                if (token.isCanceled()) { task.finish(Result.CANCEL, null); return; }
+                task.finish(ok ? Result.OK : Result.FAILED, ok ? null : Reason.preview_unavailable);
                 IssueReport.trace(ok ? "D01" : "D02");
                 if (choices != null) {
                     select(choices);
@@ -202,15 +220,18 @@ final class ProjectPreview {
     }
 
     private void save(ProjectHistory.Selection item) {
+        StoryAttempts task = StoryAttempts.start(Task.IMPORT);
         IssueReport.trace("W00");
         ARCHIVE.execute(() -> {
             try {
                 AtomicFile file = archive();
                 ProjectHistory.Result result = ProjectHistory.merge(load(file), item, state -> LocalDraft.write(file, STORE, state));
                 IssueReport.trace("W01");
+                task.finish(Result.OK, null);
                 announce(result.summary());
             } catch (Exception error) {
                 IssueReport.trace("W02");
+                task.finish(Result.FAILED, Reason.import_stopped);
                 announce("Import stopped. Retry the same export to resume. Check storage or changed messages.");
             }
         });

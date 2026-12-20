@@ -50,6 +50,7 @@ public final class IssueReport {
         });
     }
     public static synchronized void stopSharing() {
+        org.moqui.mrcode.StoryAttempts.enable(false);
         recorder.stop();
         if (application!=null)loadPreference(application);
     }
@@ -162,13 +163,33 @@ public final class IssueReport {
         telemetry.setTextColor(ink);
         telemetry.setMinHeight(pad*3);
         telemetry.setVisibility(View.GONE);
-        form.addView(telemetry);
         TextView details=new TextView(context);
         details.setTextColor(muted);
         details.setVisibility(View.GONE);
         form.addView(details);
+        Switch timings = new Switch(context);
+        timings.setText("Show local task timings this session");
+        timings.setTextColor(ink);
+        timings.setVisibility(View.GONE);
+        timings.setChecked(org.moqui.mrcode.StoryAttempts.enabled());
+        form.addView(timings);
+        TextView local = new TextView(context);
+        local.setTextColor(muted);
+        local.setVisibility(View.GONE);
+        form.addView(local);
+        form.addView(telemetry);
+        Runnable renderTimings = () -> {
+            local.setText(timings.isChecked() ? "Only on this device. Excluded from reports.\n" + org.moqui.mrcode.StoryAttempts.summary() : "");
+            local.setVisibility(timings.isChecked() && timings.getVisibility()==View.VISIBLE ? View.VISIBLE : View.GONE);
+        };
+        timings.setOnCheckedChangeListener((button,checked)->{
+            org.moqui.mrcode.StoryAttempts.enable(checked);
+            renderTimings.run();
+        });
         Button inspect=action(form,"Show details",v->{
             boolean open=details.getVisibility()!=View.VISIBLE;
+            timings.setVisibility(open?View.VISIBLE:View.GONE);
+            renderTimings.run();
             telemetry.setVisibility(open || !preview.isEmpty()?View.VISIBLE:View.GONE);
             details.setVisibility(open?View.VISIBLE:View.GONE);
             ((Button)v).setText(open?"Hide details":"Show details");
