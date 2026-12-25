@@ -220,9 +220,23 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Clear WebView cookies and web storage so switching servers or accounts cannot leak sessions. */
+    static void clearWebSession(android.webkit.CookieManager cookies, android.webkit.WebStorage storage) {
+        if (cookies != null) {
+            cookies.removeAllCookies(null);
+            cookies.flush();
+        }
+        if (storage != null) {
+            storage.deleteAllData();
+        }
+    }
+
     private void home() {
         cancelCheck();
         server = null;
+        try {
+            clearWebSession(android.webkit.CookieManager.getInstance(), android.webkit.WebStorage.getInstance());
+        } catch (RuntimeException ignored) { /* WebView storage unavailable */ }
         view.loadUrl(HOME);
     }
 
