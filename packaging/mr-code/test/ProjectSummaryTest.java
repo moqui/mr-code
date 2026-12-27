@@ -9,6 +9,10 @@ public final class ProjectSummaryTest {
         if (!passed) throw new AssertionError();
     }
     public static void main(String[] args) throws Exception {
+        ProjectSummary files = new ProjectSummary();
+        require(files.canOpen("src",true) && files.canOpen("App.kt",false));
+        for(String hidden:new String[]{".git","../escape.js","key.pem","api-token.txt","binary.exe",".env","credentials.txt"})
+            require(!files.canOpen(hidden,false));
         ProjectSummary s = new ProjectSummary();
         require(!s.add(".git", true, 0));
         require(!s.add(".gitmodules", false, 100));

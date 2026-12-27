@@ -32,6 +32,13 @@ public final class ProjectHistoryTest {
         String raw = original.toString();
         List<ProjectHistory.Selection> projects = ProjectHistory.parse(raw);
         require(projects.size() == 2 && !projects.get(0).id.equals(projects.get(1).id));
+        JSONObject retained = new JSONObject();
+        try {
+            ProjectHistory.merge(retained, projects.get(0), state -> { throw new IOException("storage full"); });
+            throw new AssertionError();
+        } catch (IOException expected) { require(retained.length()==0); }
+        ProjectHistory.Result retrySame = ProjectHistory.merge(retained, projects.get(0), state -> {});
+        require(retrySame.added==250 && retrySame.skipped==0);
         String[] disk = {"{}"};
         int[] writes = {0};
         try {

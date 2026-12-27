@@ -107,10 +107,12 @@ final class ProjectHistory {
 
     // Each checkpoint commits a complete prefix. A changed source must never overwrite the saved prefix.
     static Result merge(JSONObject archive, Selection project, Checkpoint checkpoint) throws Exception {
-        JSONObject saved = archive.optJSONObject(project.id);
+        // Modify a private copy. Failed writes must not appear committed on an in-memory retry.
+        JSONObject staged = new JSONObject(archive.toString());
+        JSONObject saved = staged.optJSONObject(project.id);
         if (saved == null) {
             saved = new JSONObject().put("title", project.title).put("rows", new JSONArray());
-            archive.put(project.id, saved);
+            staged.put(project.id, saved);
         }
         JSONArray prior = saved.getJSONArray("rows");
         Result result = new Result();
@@ -126,9 +128,10 @@ final class ProjectHistory {
             prior.put(project.rows.get(i));
             result.added++;
             if (result.added % CHUNK == 0 || i + 1 == project.rows.length()) {
-                String encoded = archive.toString();
+                String encoded = staged.toString();
                 if (encoded.getBytes(StandardCharsets.UTF_8).length > MAX_STORED) throw new IOException("Archive full");
                 checkpoint.write(encoded);
+                archive.put(project.id, new JSONObject(saved.toString()));
             }
         }
         return result;

@@ -43,6 +43,15 @@ final class ProjectSummary {
         return !folder && (key.equals("readme") || key.equals("readme.md") || key.equals("readme.txt"));
     }
 
+    boolean canOpen(String name, boolean folder) {
+        int before=excluded;
+        add(name,folder,0);
+        if(partial || excluded!=before || !safe(name).equals(name))return false;
+        String s=name.toLowerCase(Locale.ROOT);
+        if(s.contains("password") || s.contains("token") || s.contains("apikey") || s.contains("private_key"))return false;
+        return folder || s.equals("readme") || s.matches(".+[.](java|kt|js|jsx|ts|tsx|rs|py|go|cpp|c|h|md|txt|css|html|swift|rb|vue|sql)");
+    }
+
     String describe() {
         return "Root only · " + count + (partial ? "+ entries (partial)" : " entries") +
             "\n" + excluded + " excluded · " + large + " over 1 MB · " + unknown + " unknown sizes" +
