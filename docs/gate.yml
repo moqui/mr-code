@@ -1,0 +1,147 @@
+# The gate: one required check for the default branch ruleset (docs/ruleset.json).
+# Each job runs tests that need no secrets, no emulator and no Android build.
+# It does not depend on ci.yml: the gate runs on GitHub-hosted runners.
+# No retries: a test that fails once fails the gate.
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lock:
+    name: lock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Lock hook refuses locked paths
+        run: node --test test/lock/lock.test.mjs
+      - name: Lock test fails when the hook allows everything
+        run: |
+          stub="$RUNNER_TEMP/allow-all.mjs"
+          echo 'process.exit(0)' > "$stub"
+          if LOCK_HOOK="$stub" node --test test/lock/lock.test.mjs > "$RUNNER_TEMP/disabled.log" 2>&1; then
+            echo "::error::The lock test passed with a hook that allows everything."
+            exit 1
+          fi
+          echo "The lock test fails when the hook is disabled, as it must."
+
+  report:
+    name: report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Report contract on the host JVM
+        env:
+          JSON_JAR_URL: https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          JSON_JAR_SHA256: 3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
+        run: |
+          set -eu
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export JSON_JAR="$RUNNER_TEMP/json.jar"
+          test -f "$ANDROID_JAR"
+          curl -fsSL "$JSON_JAR_URL" -o "$JSON_JAR"
+          echo "$JSON_JAR_SHA256  $JSON_JAR" | sha256sum --check
+          if [ -f tests/report/run.sh ]; then
+            sh tests/report/run.sh
+            exit 0
+          fi
+          out=$(mktemp -d)
+          cp packaging/mr-code/client/IssueReport.java "$out/IssueReport.java"
+          javac --release 8 -nowarn -cp "$JSON_JAR:$ANDROID_JAR" -d "$out" "$out/IssueReport.java" tests/report/ReportContract.java
+          java -cp "$JSON_JAR:$ANDROID_JAR:$out" org.moqui.mobile.ReportContract
+
+  workflow-scripts:
+    name: workflow-scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - run: node --test .github/scripts/*.test.cjs .github/scripts/*.test.mjs
+
+  journeys:
+    name: journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Client story journeys, contracts and planted breaks on the host JVM
+        run: |
+          set -eu
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          test -f "$ANDROID_JAR"
+          bash test/run-journeys.sh --existing --planted
+
+  workbench-journeys:
+    name: workbench-journeys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            args:
+              - --filter=@t3tools/web...
+      - name: Install Chromium for the browser tests
+        run: |
+          node apps/web/node_modules/playwright/cli.js install --only-shell chromium
+          node apps/web/node_modules/playwright/cli.js install-deps chromium
+      - name: Workbench story journeys and their planted breaks
+        run: |
+          set -eu
+          cd apps/web
+          ../../node_modules/.bin/vp test run --config ../../test/journeys/workbench/vite.config.ts
+          cd ../..
+          bash test/journeys/workbench/planted.sh
+
+  gate:
+    name: gate
+    if: ${{ always() }}
+    needs: [lock, report, workflow-scripts, journeys, workbench-journeys]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(to_entries[]; .value.result == "success")' > /dev/null

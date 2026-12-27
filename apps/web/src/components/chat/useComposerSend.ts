@@ -1,3 +1,4 @@
+import { beginChatAttempt } from "./storyAttempts";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -1656,6 +1657,7 @@ export function useComposerSend(input: ComposerSendInput) {
           )
         : null;
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
+      const failAttempt = beginChatAttempt(messageIdForSend);
       const startPromise = startThreadTurn({
         environmentId,
         input: {
@@ -1706,6 +1708,7 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       const startResult = await startPromise;
       if (startResult._tag === "Failure") {
+        failAttempt?.();
         failure = startResult;
       } else {
         turnStartSucceeded = true;

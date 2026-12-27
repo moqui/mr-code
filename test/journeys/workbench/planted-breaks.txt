@@ -1,0 +1,16 @@
+# <step ids, comma-separated> | <repo-relative source path> | <perl substitution>
+# planted.sh applies each change, runs the named tests, expects every one of them to fail, then restores the file.
+caa1r | apps/web/src/components/Sidebar.logic.ts | s/msg\("Pending Approval"\)/msg("Pending")/
+caa2d | apps/web/src/components/chat/ComposerPendingApprovalActions.tsx | s/decision: "cancel",/decision: "decline",/
+caa7q | apps/web/src/components/chat/usePendingThreadRequests.ts | s/Math\.max\(activePendingProgress\.questionIndex - 1, 0\)/activePendingProgress.questionIndex/
+caa9s | apps/web/src/components/chat/ComposerPrimaryActions.tsx | s/msg\("Submitting\.\.\."\)/msg("Sending...")/
+ccw1c | apps/web/src/composerPlaceholder.ts | s/Ask anything/Ask something/
+ccw5p | packages/client-runtime/src/contractLabels.ts | s/msg\("Stopped by user"\)/msg("Stopped")/
+cmo1p | apps/web/src/components/chat/ModelPickerSidebar.tsx | s/aria-label=\{m\(msg\("Favorites"\)\)\}/aria-label={m(msg("Starred"))}/
+cmo5m | apps/web/src/components/chat/runtimeModeConfig.ts | s/Auto-approve edits, ask before other actions\./Auto-approve edits./
+crc1o | apps/web/src/components/chat/DiffStatLabel.tsx | s/\+\{formatCompactDiffCount\(additions/{formatCompactDiffCount(additions/
+crc3s | apps/web/src/components/DiffPanel.tsx | s/\? gt`Latest turn`/? gt`Newest turn`/
+crc6c | apps/web/src/lib/composerContextRecords.ts | s/^\s*\.\.\.input\.reviewComments\.map\(reviewCommentContextRecord\),\n//m
+cst1n | apps/web/src/components/chat/DraftHeroHeadline.tsx | s/placeholder=\{gt`Search projects\.\.\.`\}/placeholder={gt`Search...`}/
+cst3m | apps/web/src/components/chat/ComposerPrimaryActions.tsx | s/\? gt`Preparing worktree`/? gt`Creating worktree`/
+cst3m | apps/web/src/components/BranchToolbar.logic.ts | s/resolve\(msg\("New worktree"\)\)/resolve(msg("Worktree"))/

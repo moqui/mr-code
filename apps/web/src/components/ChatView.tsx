@@ -1,3 +1,4 @@
+import { observeChatAttempts } from "./chat/storyAttempts";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -1047,6 +1048,10 @@ export default function ChatView(props: ChatViewProps) {
   const isProviderSubagent =
     sideThreadKind !== null && sideThreadComposer(sideThreadKind) === "read-only";
   const supportsProviderSwitchingViaHandoff = threadSupportsProviderHandoff(serverProjection);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Close host tasks when the server projects terminal runs.
+  useEffect(() => {
+    if (serverProjection) observeChatAttempts(serverProjection.runs);
+  }, [serverProjection]);
   const activeLatestRun = isServerThread ? serverLatestRun : (activeThread?.latestRun ?? null);
   const activeActivityRun = isServerThread ? serverActivityRun : (activeThread?.latestRun ?? null);
   const activeRuntime = isServerThread ? serverRuntime : (activeThread?.runtime ?? null);

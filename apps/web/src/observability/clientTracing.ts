@@ -9,6 +9,7 @@ import { settleAsyncResult, squashAtomCommandFailure } from "@t3tools/client-run
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { resolvePrimaryEnvironmentHttpUrl } from "../environments/primary";
 import { releaseChannelOf, releaseResourceAttributes } from "@t3tools/shared/releaseResource";
+import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { browserTraceUploadAtom } from "../state/browserTraceUpload";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { makeBrowserTraceExporter } from "./browserTraceExporter";
@@ -51,18 +52,18 @@ const RELEASE_CHANNEL =
     : import.meta.env.VITE_RELEASE_CHANNEL === "preview"
       ? "preview"
       : releaseChannelOf(APP_VERSION);
-const CLIENT_TRACING_RESOURCE = {
+const clientTracingResource = () => ({
   serviceName: "t3code-web",
   attributes: {
     "service.namespace": "t3code",
-    "service.instance.id": ClientTracer.serviceInstanceId,
+    "service.instance.id": ClientTracer.serviceInstanceId(),
     ...releaseResourceAttributes(RELEASE_CHANNEL),
     "service.runtime": "t3-web",
     "t3code.client.surface": isElectron ? "desktop" : "web",
     "service.version": APP_VERSION,
     ...browserResourceAttributes(),
   },
-} as const;
+} as const);
 
 const layerDelegateRuntime = Layer.mergeAll(
   PrimaryEnvironmentHttpLayer.layer,
@@ -76,7 +77,51 @@ let activeScope: Scope.Closeable | null = null;
 let activeConfigKey: string | null = null;
 let pendingConfiguration = Promise.resolve();
 
+// Permission belongs to this page and the current primary environment. Never restore it.
+let approvedEnvironment: string | null = null;
+let generation = 0;
+let stopWatching: (() => void) | null = null;
+
+export function browserTracingAllowed(): boolean {
+  return approvedEnvironment !== null &&
+    approvedEnvironment === appAtomRegistry.get(primaryEnvironmentIdAtom) &&
+    navigator.doNotTrack !== "1";
+}
+
+export function setBrowserTracing(enabled: boolean): Promise<void> {
+  if (enabled && browserTracingAllowed()) return pendingConfiguration;
+  generation++;
+  stopWatching?.();
+  stopWatching = null;
+  approvedEnvironment = enabled ? appAtomRegistry.get(primaryEnvironmentIdAtom) : null;
+  if (browserTracingAllowed()) {
+    stopWatching = appAtomRegistry.subscribe(primaryEnvironmentIdAtom, () => {
+      if (!browserTracingAllowed()) void setBrowserTracing(false);
+    });
+    pendingConfiguration = pendingConfiguration.finally(() => applyClientTracingConfig());
+    return pendingConfiguration;
+  }
+  approvedEnvironment = null;
+  ClientTracer.setDelegate(null);
+  pendingConfiguration = pendingConfiguration.finally(async () => {
+    const runtime = activeRuntime;
+    const scope = activeScope;
+    activeRuntime = null;
+    activeScope = null;
+    activeConfigKey = null;
+    ClientTracer.setDelegate(null);
+    await disposeTracerRuntime(runtime, scope);
+  });
+  return pendingConfiguration;
+}
+
 export function configureClientTracing(): Promise<void> {
+  if (!browserTracingAllowed()) {
+    // Never resend a previous release's unconsented session backlog.
+    try { window.sessionStorage.removeItem("t3code:browser-traces:unsent"); } catch {}
+    if (approvedEnvironment !== null) return setBrowserTracing(false);
+    return Promise.resolve();
+  }
   if (activeConfigKey !== null) {
     return pendingConfiguration;
   }
@@ -85,6 +130,8 @@ export function configureClientTracing(): Promise<void> {
 }
 
 async function applyClientTracingConfig(): Promise<void> {
+  if (!browserTracingAllowed()) return;
+  const grant = generation;
   const otlpTracesUrl = resolvePrimaryEnvironmentHttpUrl("/api/observability/v1/traces");
   const exportIntervalMs = DEFAULT_EXPORT_INTERVAL_MS;
   const nextConfigKey = `${otlpTracesUrl}|${exportIntervalMs}`;
@@ -125,8 +172,10 @@ async function applyClientTracingConfig(): Promise<void> {
               window.removeEventListener("pageshow", show);
             };
           },
-          storage: window.sessionStorage,
-          resource: CLIENT_TRACING_RESOURCE,
+          permitted: () => grant === generation && browserTracingAllowed(),
+          // Never persist diagnostics or forward unsent spans to another login.
+          storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+          resource: clientTracingResource(),
         }),
       ),
     ),
@@ -146,6 +195,10 @@ async function applyClientTracingConfig(): Promise<void> {
     return;
   }
 
+  if (grant !== generation || !browserTracingAllowed()) {
+    await disposeTracerRuntime(runtime, scope);
+    return;
+  }
   ClientTracer.setDelegate(delegateResult.value);
   activeRuntime = runtime;
   activeScope = scope;
