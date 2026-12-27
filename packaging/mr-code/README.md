@@ -74,7 +74,8 @@ Test with `bash packaging/mr-code/test/check-preview.sh`. The script checks prev
 
 ## Diagnostic choices
 
-The server leaves product analytics and relay tracing off unless the operator sets `T3CODE_TELEMETRY_ENABLED=true`.
+The server leaves product analytics and relay tracing off unless the operator sets `T3CODE_TELEMETRY_ENABLED=true` and names the endpoint.
+Product analytics also need `T3CODE_TELEMETRY_HOST` and `T3CODE_TELEMETRY_KEY`. There is no built-in ingest host or key.
 Do Not Track and managed policy can disable sharing. Browser traces require a separate choice in OpenTelemetry export settings.
 Permission ends on reload or a primary environment change. The browser does not save trace batches to session storage.
 The native report editor has independent controls. It receives only fixed outcome codes from project inspection.
