@@ -7,8 +7,9 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 cp "$root/packaging/mr-code/client/IssueReport.java" "$out/IssueReport.java"
+cp "$root/packaging/mr-code/client/StoryAttempts.java" "$out/StoryAttempts.java"
 cp="$JSON_JAR:$ANDROID_JAR"
-javac -J-Xmx256m --release 8 -nowarn -cp "$cp" -d "$out" "$out/IssueReport.java" \
+javac -J-Xmx256m --release 8 -nowarn -cp "$cp" -d "$out" "$out/IssueReport.java" "$out/StoryAttempts.java" \
     "$root/tests/report/ReportContract.java" "$root/tests/report/ReportOutcomes.java"
 java -cp "$cp:$out" org.moqui.mobile.ReportContract
 java -cp "$cp:$out" org.moqui.mobile.ReportOutcomes
